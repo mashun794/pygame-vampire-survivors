@@ -65,12 +65,20 @@ player_speed = 5
 # プレイヤーHP
 player_hp = 100
 
+# 無敵時間
+invincible_timer = 0 # 現在の無敵残り時間 
+invincible_duration = 60 # 無敵時間の長さ 60FPS = 1s
+
 #------------------------
 # ゲーム情報
 #------------------------
 
 score = 0
 survival_time = 0
+exp = 0
+level = 1
+exp_to_next_level = 50 # 次レベルに必要な経験値
+game_over = False # ゲームオーバーかの判定
 
 #---------------------
 # 敵設定
@@ -122,6 +130,7 @@ running = True
 # 更新
 # 描画
 
+
 while running:
     
     # FPSに依存しない時間管理
@@ -137,19 +146,21 @@ while running:
     # キー入力取得
     keys = pygame.key.get_pressed() # 現在押されている"キー一覧"を取得
 
+    
     #------------自機移動処理--------------
+    if not game_over: # 最初にゲームオーバーしているかどうかの判定->ゲームオーバー時に動かなくなる
 
-    if keys[pygame.K_w]:
-        player_y -= player_speed # 上方向((0, 0)が左上->xが大きいほど右、yが大きいほど下になる)
+        if keys[pygame.K_w]:
+            player_y -= player_speed # 上方向((0, 0)が左上->xが大きいほど右、yが大きいほど下になる)
 
-    if keys[pygame.K_s]:
-        player_y += player_speed
+        if keys[pygame.K_s]:
+            player_y += player_speed
 
-    if keys[pygame.K_a]:
-        player_x -= player_speed
+        if keys[pygame.K_a]:
+            player_x -= player_speed
 
-    if keys[pygame.K_d]:
-        player_x += player_speed
+        if keys[pygame.K_d]:
+            player_x += player_speed
 
     #-------------敵追尾処理---------------
     
@@ -273,7 +284,8 @@ while running:
                 bullet[1] + bullet_height > enemy[1]
             ):
                 enemies.remove(enemy)
-                score += 10
+                score += 10 # スコア加算
+                exp += 10 # 経験値加算
 
                 if bullet in bullets:
                     bullets.remove(bullet)
@@ -292,7 +304,9 @@ while running:
     # ):
     #     player_hp -= 1
             
-
+    # 無敵時間減少
+    if invincible_timer > 0:
+        invincible_timer -= 1 # 毎フレーム無敵時間を減少する（ただし無敵時間が発生している場合）
 
     for enemy in enemies:
 
@@ -302,11 +316,24 @@ while running:
             player_y < enemy[1] + enemy_size and
             player_y + player_size > enemy[1]
         ):
-            player_hp -= 1
+            if invincible_timer <= 0: # 敵とぶつかった時に無敵時間が0秒以内だった場合
+                player_hp -= 10
+                invincible_timer = invincible_duration # 無敵時間を初期化
+    
+    if exp >= exp_to_next_level:
+        level += 1
+        exp = 0
+
+        exp_to_next_level += 25 # レベルがあがるごとに必要経験値量が増える
+
+        bullet_interval -= 2
+
+        if bullet_interval < 5:
+            bullet_interval = 5 # 発射感覚の下限設定
 
     # ゲームオーバー
     if player_hp <= 0:
-        running = False
+        game_over = True
 
     # 画面を黒で塗る
     screen.fill((0,0,0))
@@ -316,12 +343,13 @@ while running:
     # pygame.draw.rect(screen, (255, 255, 255), (0, 0, 50, 50)) # 座標変更
     # pygame.draw.rect(screen, (255, 255, 255), (375, 275, 100, 100)) # サイズ変更
 
-    # プレイヤー描画
-    pygame.draw.rect(
-        screen,
-        (255,255,255), #とりあえず白い四角
-        (player_x, player_y, player_size, player_size)
-    )
+    # プレイヤー描画(点滅処理)
+    if invincible_timer % 10 < 5: # 無敵時の点滅表現 
+        pygame.draw.rect(
+            screen,
+            (255,255,255), #とりあえず白い四角
+            (player_x, player_y, player_size, player_size)
+        )
 
     # 敵描画
     # 以下は敵が一人の場合
@@ -368,6 +396,24 @@ while running:
     )
 
     screen.blit(score_text, (10, 50))
+    
+    # レベル表示
+    level_text = font.render(
+        f"Lv: {level}",
+        True,
+        (0, 255, 0)
+    )
+
+    screen.blit(level_text, (10, 130))
+    
+    # 経験値表示
+    exp_text = font.render(
+        f"Exp: {exp}/{exp_to_next_level}",
+        True,
+        (255, 0, 255)
+    )
+    
+    screen.blit(exp_text, (10, 170))
 
     # 生存時間表示
     time_text = font.render(
@@ -377,6 +423,16 @@ while running:
     )
 
     screen.blit(time_text, (10, 90))
+
+    # Game Over文字表示
+    if game_over:
+        game_over_text = font.render(
+            "Game Over",
+            True,
+            (255, 0, 0)
+        )
+
+        screen.blit(game_over_text, (300, 250))
 
     # 画面更新
     pygame.display.update()
